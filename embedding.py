@@ -1,22 +1,26 @@
-from recurssive_chunking import chunks
 from langchain_ollama import OllamaEmbeddings
 
 embeddings = OllamaEmbeddings(
-    model="embeddinggemma:latest"
+    model="embeddinggemma:latest",
+    dimensions=3,
 )
 
-all_texts = []
+def generate_embeddings(chunks):
 
-for chunk in chunks:
-    all_texts.append(chunk['content'])
+    all_texts = []
 
-vectors = embeddings.embed_documents(all_texts)
+    for chunk in chunks:
+        all_texts.append(chunk['content'])
 
-embedded_chunks = []
+    vectors = embeddings.embed_documents(all_texts)
 
-for chunk, vector in zip(chunks, vectors):
-    embedded_chunks.append({
-        'content': chunk['content'],
-        'metadata': chunk['metadata'],
-        'embedding': vector
-    })
+    embedded_chunks = []
+
+    for chunk, vector in zip(chunks, vectors):
+        embedded_chunks.append({
+            'content': chunk['content'],
+            'metadata': chunk['metadata'],
+            'embedding': vector
+        })
+        
+    return embedded_chunks
