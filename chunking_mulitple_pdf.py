@@ -57,4 +57,3 @@ for document in content:
         chunk.append(chunk_data)
         start = end - chunk_overlap
             
-print(chunk[1]['metadata']['source'])
