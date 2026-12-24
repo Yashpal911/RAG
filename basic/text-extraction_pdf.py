@@ -1,7 +1,7 @@
 from pypdf import PdfReader
 import os
 
-base_dir = os.path.dirname(os.path.abspath(__file__))
+base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 doc_dir = os.path.join(base_dir, "documents", "Dourine Act.pdf")
 

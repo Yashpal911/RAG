@@ -2,7 +2,7 @@ from pypdf import PdfReader
 import os
 import tiktoken
 
-base_dir = os.path.dirname(os.path.abspath(__file__))
+base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 doc_dir = os.path.join(base_dir, 'documents')
 files = os.listdir(doc_dir)
 

@@ -1,55 +1,30 @@
-from pypdf import PdfReader
-import os
-import sys
-import tiktoken
-
-base_url = os.path.dirname(os.path.abspath(__file__))
-
-doc_path = os.path.join(base_url, 'documents', 'Dourine Act.pdf')
-
-if not os.path.exists(doc_path):
-    print("File does not exist")
-    sys.exit()
-
-reader = PdfReader(doc_path)
-final_text = ''
-
-for page in reader.pages:
-    text = page.extract_text()
-    final_text += text
-
-#char chunking
-chunk = []
-chunk_size = 400
-start = 0
-end = 0
-overlap = 20
-
-
-# while start < len(final_text):
-#     end = start + chunk_size
-#     chunk_data = final_text[start:end]
-#     chunk.append(chunk_data)
-#     start = end - overlap 
-
-
-# print(f"\nTotal chunks: {len(chunk)}")
+from text_extraction import content as final
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 
 
-#token chunking
-encoding = tiktoken.get_encoding("cl100k_base")
-tokens = encoding.encode(final_text)
+# Recursive Token-Based Chunking
+splitter = RecursiveCharacterTextSplitter.from_tiktoken_encoder(
+    encoding_name='cl100k_base',
+    chunk_size=400,
+    chunk_overlap=20,
+    separators=["\n\n", "\n", " ", ""]
+)
 
-while start < len(tokens):
-    end = start + chunk_size
-    chunk_data = tokens[start:end]
-    chunk.append(chunk_data)
-    start = end - overlap 
+chunks = []
 
+for data in final:
+    text = data['content']
+    source = data['source']
 
-for token_chunk in chunk:
-    decoded_text = encoding.decode(token_chunk)
-    print(decoded_text)
-    print('----'*20)
-    print('----'*20)
+    split_chunks = splitter.split_text(text)
+
+    for chunk_text in split_chunks:
+
+        chunks.append({
+            'content': chunk_text,
+            'metadata': {
+                'source': source,
+            }
+        })
+

@@ -23,6 +23,3 @@ for file in files:
         }
 
         content.append(file_data)
-
-
-print(content[1]['source'])        
