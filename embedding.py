@@ -1,8 +1,7 @@
 from langchain_ollama import OllamaEmbeddings
 
 embeddings = OllamaEmbeddings(
-    model="embeddinggemma:latest",
-    dimensions=3,
+    model="embeddinggemma:latest"
 )
 
 def generate_embeddings(chunks):

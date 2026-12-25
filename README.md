@@ -1,86 +1,89 @@
-# RAG Project
+# RAG PDF Assistant
 
-A Retrieval-Augmented Generation (RAG) project for
-ingesting PDF documents, converting their text into chunks and embeddings,
-and storing those embeddings in a local ChromaDB vector database.
+A Retrieval-Augmented Generation (RAG) project that extracts text from
+PDF documents, chunks and embeds the text, stores it in ChromaDB, and uses
+Ollama to answer questions from the retrieved context.
 
-This repository is an implementation-learning project. It currently focuses
-on the **document ingestion and indexing** part of RAG. It does not yet include
-a chat or retrieval interface.
+The project is implemented as a set of small Python modules. Its working
+command-line chat application is [main_langchain.py](main_langchain.py).
+The [main_langgraph.py](main_langgraph.py) file contains an initial LangGraph
+state and model setup, but does not yet define or run a graph.
 
-## What this project does
+## Features
 
-The ingestion pipeline performs the following steps:
+- Reads PDF files directly from `documents/`
+- Extracts text and page counts with `pypdf`
+- Splits text into 400-token chunks with 20-token overlap
+- Uses Ollama embeddings and a persistent local ChromaDB collection
+- Retrieves the five most relevant chunks for a user query
+- Sends the retrieved context and question to a local chat model
+- Provides an interactive command-line chat session
+- Includes basic examples for PDF extraction and character/token chunking
 
-1. Reads every PDF from the `documents/` directory.
-2. Extracts text and page count from each PDF.
-3. Splits the extracted text into overlapping chunks.
-4. Converts each chunk into an embedding with Ollama.
-5. Stores the text, metadata, and embedding in ChromaDB.
-
-The main flow is in [ingestion.py](ingestion.py):
+## How it works
 
 ```text
 PDF files
-  -> text extraction
-  -> text chunking
-  -> embedding generation
-  -> ChromaDB storage
+  -> PDF text extraction
+  -> recursive token-based chunking
+  -> Ollama embeddings
+  -> ChromaDB persistence
+  -> semantic similarity retrieval
+  -> Ollama chat completion
 ```
+
+### Ingestion pipeline
+
+1. [text_extraction.py](text_extraction.py) reads every PDF in `documents/`.
+2. [chunking.py](chunking.py) uses `RecursiveCharacterTextSplitter` with the
+   `cl100k_base` tokenizer and a 400-token chunk size.
+3. [embedding.py](embedding.py) creates a vector for each chunk with
+   `embeddinggemma:latest`.
+4. [database.py](database.py) stores chunks and metadata in the persistent
+   `pdf_documents` ChromaDB collection.
+
+### Query pipeline
+
+1. [main_langchain.py](main_langchain.py) takes a question from the terminal.
+2. [embedding.py](embedding.py) configuration is used to create the embedding
+   model instance in the chat script.
+3. [retrieval.py](retrieval.py) converts the question and finds five similar
+   chunks in ChromaDB.
+4. [main_langchain.py](main_langchain.py) combines the retrieved documents and
+   sends the context and question to `qwen3:4b`.
 
 ## Project structure
 
-| File or directory | Purpose |
+| Path | Purpose |
 | --- | --- |
-| [ingestion.py](ingestion.py) | Runs the complete ingestion pipeline |
-| [text_extraction.py](text_extraction.py) | Reads PDFs with `pypdf` |
-| [chunking.py](chunking.py) | Creates overlapping text chunks |
-| [embedding.py](embedding.py) | Generates embeddings using Ollama |
-| [database.py](database.py) | Creates and updates the ChromaDB collection |
-| [documents/](documents/) | Place source PDF files here |
-| [chroma_db/](chroma_db/) | Local persistent vector database |
-| [basic/](basic/) | Small examples used while learning extraction and chunking |
-
-## What I learned
-
-Building this project introduced the following RAG concepts:
-
-- **PDF ingestion:** loading PDF files and extracting readable text.
-- **Chunking:** splitting long documents into smaller units that fit embedding
-  and retrieval workflows.
-- **Chunk overlap:** preserving context that may appear across a chunk
-  boundary.
-- **Token-aware splitting:** using the `cl100k_base` encoding instead of
-  splitting only by character count.
-- **Embeddings:** converting text into numerical vectors that represent
-  semantic meaning.
-- **Vector storage:** keeping documents and embeddings in ChromaDB.
-- **Semantic retrieval foundations:** storing each chunk with source metadata
-  so the original document can be identified later.
-- **Local AI infrastructure:** running an embedding model with Ollama instead
-  of sending documents to an external API.
-- **Modular Python design:** separating extraction, chunking, embedding, and
-  database responsibilities into individual modules.
-- **Environment management:** using a virtual environment to keep project
-  dependencies isolated.
+| [main_langchain.py](main_langchain.py) | Working command-line RAG chat application |
+| [main_langgraph.py](main_langgraph.py) | Experimental LangGraph setup; graph implementation is not complete |
+| [ingestion.py](ingestion.py) | Runs extraction, chunking, embedding, and database creation |
+| [text_extraction.py](text_extraction.py) | Extracts text and page count from PDFs |
+| [chunking.py](chunking.py) | Creates overlapping token-aware text chunks |
+| [embedding.py](embedding.py) | Generates chunk embeddings with Ollama |
+| [database.py](database.py) | Initializes ChromaDB and stores or updates chunks |
+| [retrieval.py](retrieval.py) | Checks the collection and queries similar chunks |
+| [basic/](basic/) | Learning examples for extraction and chunking |
+| [documents/](documents/) | Source PDF documents |
+| [chroma_db/](chroma_db/) | Persistent local ChromaDB data |
 
 ## Requirements
 
 - Windows with PowerShell
 - Python 3.10 or newer
-- [Ollama](https://ollama.com/) installed and running
-- Enough disk space for Ollama and ChromaDB data
+- Ollama installed and available locally
+- The following Python packages:
+  - `pypdf`
+  - `langchain-ollama`
+  - `langchain-text-splitters`
+  - `tiktoken`
+  - `chromadb`
+  - `pydantic` (used by the LangGraph prototype)
 
-The Python code uses:
+## Windows setup
 
-- `pypdf`
-- `langchain-text-splitters`
-- `langchain-ollama`
-- `chromadb`
-
-## Setup on Windows
-
-Open PowerShell in the project directory and create a virtual environment:
+From the repository directory, create and activate a virtual environment:
 
 ```powershell
 cd C:\Users\yashp\Documents\RAG
@@ -89,115 +92,178 @@ py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-If PowerShell blocks script activation, allow scripts for the current process:
+If PowerShell blocks virtual environment activation, allow scripts for the
+current process:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\.venv\Scripts\Activate.ps1
 ```
 
-Install the required packages:
+Install the Python dependencies:
 
 ```powershell
 python -m pip install --upgrade pip
-python -m pip install pypdf langchain-text-splitters langchain-ollama chromadb
+python -m pip install pypdf chromadb langchain-ollama langchain-text-splitters tiktoken pydantic
 ```
 
-Install and run Ollama:
+Pull the models used by the chat application:
 
 ```powershell
 ollama pull embeddinggemma:latest
+ollama pull qwen3:4b
+```
+
+Start the Ollama server in a separate terminal:
+
+```powershell
 ollama serve
 ```
 
-Keep the Ollama server running in that terminal. Open a second PowerShell
-terminal for the Python pipeline.
+The embedding and chat models use the local Ollama endpoint
+`http://127.0.0.1:11434`.
 
-## Add documents
+## Add source documents
 
-Create the `documents/` folder if it does not already exist and place your PDF
-files inside it:
+Place PDF files directly in [documents/](documents/). The repository currently
+contains these example PDFs:
 
-```text
-RAG/
-├── documents/
-│   ├── document-one.pdf
-│   └── document-two.pdf
-└── ingestion.py
-```
+- `BRUCELLOSIS IN ANIMALS.pdf`
+- `Cushing.pdf`
+- `Dermatophytosis in Animals.pdf`
+- `Dourine Act.pdf`
 
-The extractor processes only files whose names end in `.pdf`. Encrypted PDFs,
-image-only PDFs, or PDFs without an embedded text layer may produce incomplete
-text.
+The extractor is limited to searchable, text-based PDFs. Scanned or image-only
+pages require OCR before they can be indexed.
 
-## Run ingestion
+## Run the application
 
-From the project directory:
+Activate the environment and start the command-line chat:
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
+python main_langchain.py
+```
+
+The script checks for the `pdf_documents` collection in `chroma_db/`.
+
+- If no chunks are stored, it automatically runs the ingestion pipeline.
+- If the collection already contains data, it connects to the existing database
+  and starts the chat.
+
+Example session:
+
+```text
+user: What are the symptoms mentioned in the documents?
+AI: ...
+user: end
+```
+
+Type `end` to stop the application.
+
+## Run ingestion separately
+
+To index PDFs without starting chat mode:
+
+```powershell
+python -c "import ingestion; ingestion.ingestion()"
+```
+
+Or run the text ingestion entry point:
+
+```powershell
 python ingestion.py
 ```
 
-The vector database is stored persistently in [chroma_db/](chroma_db/).
-Running ingestion again replaces existing chunk IDs with newly generated data,
-so rerunning the pipeline refreshes the collection.
+Note: [ingestion.py](ingestion.py) has a pipeline function but no
+`if __name__ == "__main__"` block, so invoking it directly only defines and
+imports the modules; use the `python -c` form for a standalone indexing run.
 
-## Current configuration
+During ingestion:
 
-- Chunk size: 400 tokens
-- Chunk overlap: 20 tokens
-- Embedding model: `embeddinggemma:latest`
-- Ollama URL: `http://127.0.0.1:11434`
-- ChromaDB collection: `pdf_documents`
+- ChromaDB data is stored under [chroma_db/](chroma_db/)
+- The collection is named `pdf_documents`
+- Chunk IDs are numeric strings starting from `1`
+- Existing chunk IDs are updated with `upsert`
+- The source filename is stored as the `source` metadata field
 
-These values can be adjusted in [chunking.py](chunking.py),
-[embedding.py](embedding.py), and [database.py](database.py).
+Re-indexing after changing the source files is recommended, while preserving
+the existing database if ChromaDB contains extra chunks from an earlier, larger
+document set.
+
+## Configuration
+
+| Setting | Current value | Location |
+| --- | --- | --- |
+| Chunk size | 400 tokens | [chunking.py](chunking.py) |
+| Chunk overlap | 20 tokens | [chunking.py](chunking.py) |
+| Tokenizer | `cl100k_base` | [chunking.py](chunking.py) |
+| Embedding model | `embeddinggemma:latest` | [embedding.py](embedding.py) |
+| Chat model | `qwen3:4b` | [main_langchain.py](main_langchain.py) |
+| Retrieval count | 5 chunks | [retrieval.py](retrieval.py) |
+| ChromaDB collection | `pdf_documents` | [database.py](database.py), [retrieval.py](retrieval.py) |
+| Persistent database path | `chroma_db/` | [database.py](database.py), [retrieval.py](retrieval.py) |
+
+## Learning examples
+
+The [basic/](basic/) directory contains standalone examples:
+
+- `text-extraction_pdf.py` - extracts text from one PDF
+- `chunking.py` - demonstrates character and token chunking
+- `chunking_mulitple_pdf.py` - extracts and token-chunks every PDF
+
+These files are learning references; the top-level modules provide the reusable
+application pipeline.
 
 ## Troubleshooting
 
 ### Ollama connection refused
 
-Make sure Ollama is running:
+Make sure the Ollama server is running:
 
 ```powershell
 ollama serve
 ```
 
-Verify that the embedding model is installed:
+Confirm that both required models are available:
 
 ```powershell
 ollama list
 ollama pull embeddinggemma:latest
+ollama pull qwen3:4b
 ```
 
 ### Module not found
 
-Confirm that the virtual environment is activated and install the missing
-Python package. For example:
+Activate the virtual environment and install the package reported by Python:
 
 ```powershell
-python -m pip install pypdf
+.\.venv\Scripts\Activate.ps1
+python -m pip install <package-name>
 ```
 
-### No PDFs are processed
+### No PDFs are found
 
-Confirm that PDFs are directly inside `documents/` and that their file
-extensions are `.pdf`.
+Confirm that PDFs are located directly inside [documents/](documents/) and use
+a `.pdf` file extension.
 
-### PDF text is empty
+### Search returns no useful documents
 
-The PDF may be a scan rather than a searchable text PDF. OCR software would be
-required to extract text before using this pipeline.
+Re-run ingestion to recreate the collection, and verify that the PDF contains
+an embedded text layer rather than only scanned page images.
 
-## Next steps
+### PDF text is incomplete
 
-The next stage of this project can be to:
+Some PDFs may be encrypted, corrupted, scanned, or lack a readable text layer.
+OCR can be used to prepare text-bearing PDFs before adding them to the project.
 
-- Add a retrieval function that searches ChromaDB with a user query.
-- Convert the query into an Ollama embedding.
-- Retrieve the most relevant document chunks.
-- Send the retrieved context and question to a chat model.
-- Build a command-line or web interface for asking questions.
-- Add duplicate detection and source page metadata.
+## Limitations and future work
 
+- The chat loop is in [main_langchain.py](main_langchain.py); a LangGraph chat
+  graph is not implemented yet.
+- There is no web or API interface.
+- Answers are not given source citations in the terminal response.
+- Page numbers are extracted but are not currently stored as chunk metadata.
+- The ingestion script does not delete stale chunks that may remain after
+  re-indexing from a smaller document set.
+- There is no `requirements.txt`, lock file, or automated test suite yet.
